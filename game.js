@@ -955,19 +955,51 @@ function pauseSong() {
     }
 }
 
-// Stop the song and reset the game state
+// Stop the song and completely unload it
 function stopSong() {
     if (song) {
         song.stop();
+        song = null; // Completely unload the song
         isPlaying = false;
-        score = 0; // Reset score
-        combo = 0; // Reset combo
-        hitObjects = []; // Clear all game objects
+        score = 0;
+        combo = 0;
+        songDuration = 0;
+        currentFileName = "";
+        gameStartTime = 0;
+        
+        // Clear all game objects
+        hitObjects = [];
         sliders = [];
         particles = [];
         hitEffects = [];
         activeSlider = null;
-        updateUI(); // Update score display
+        beatMap = [];
+        
+        // Disable controls
+        document.getElementById('playBtn').disabled = true;
+        document.getElementById('pauseBtn').disabled = true;
+        document.getElementById('stopBtn').disabled = true;
+        
+        // Reset UI to initial state
+        let dropZone = document.getElementById('dropZone');
+        document.querySelector('.drop-text').textContent = 'Drop your music file here';
+        document.querySelector('.drop-subtext').textContent = 'or click to browse';
+        document.querySelector('.drop-icon').textContent = '🎵';
+        dropZone.classList.remove('success', 'loading');
+        
+        // Hide waveform and now playing
+        document.getElementById('waveformContainer').style.display = 'none';
+        let nowPlaying = document.getElementById('nowPlaying');
+        nowPlaying.classList.remove('active');
+        document.getElementById('miniNowPlaying').textContent = 'Click here or press M to load a new song';
+        
+        // Expand controls
+        document.getElementById('controls').classList.remove('minimized');
+        
+        updateUI();
+        updateProgressBar();
+        
+        console.log('Song completely unloaded');
     }
 }
 
