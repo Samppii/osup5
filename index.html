@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Osu Rhythm Game</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.7.0/p5.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.7.0/addons/p5.sound.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #1a1a1a;
+            font-family: Arial, sans-serif;
+        }
+        
+        #controls {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+            background: linear-gradient(135deg, rgba(30,30,40,0.9), rgba(20,20,30,0.9));
+            padding: 25px;
+            border-radius: 15px;
+            color: white;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        #controls.minimized {
+            padding: 10px 15px;
+            width: auto;
+            height: auto;
+            transform: translateX(-50%) translateY(0);
+        }
+        
+        #controls.minimized #dropZone,
+        #controls.minimized #waveformContainer,
+        #controls.minimized .difficulty-selector,
+        #controls.minimized #nowPlaying {
+            display: none;
+        }
+        
+        
+        #dropZone {
+            position: relative;
+            width: 300px;
+            height: 150px;
+            margin-bottom: 20px;
+            background: linear-gradient(135deg, rgba(255,100,150,0.1), rgba(100,150,255,0.1));
+            border: 2px dashed rgba(255,255,255,0.3);
+            border-radius: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            overflow: hidden;
+        }
+        
+        #dropZone:hover, #dropZone.dragover {
+            background: linear-gradient(135deg, rgba(255,100,150,0.2), rgba(100,150,255,0.2));
+            border-color: rgba(255,255,255,0.6);
+            transform: scale(1.02);
+            box-shadow: 0 0 20px rgba(255,100,150,0.3);
+        }
+        
+        #dropZone.loading {
+            background: linear-gradient(135deg, rgba(100,255,100,0.2), rgba(100,200,255,0.2));
+            border-color: rgba(100,255,100,0.6);
+        }
+        
+        #dropZone.success {
+            background: linear-gradient(135deg, rgba(100,255,100,0.3), rgba(100,255,200,0.3));
+            border-color: rgba(100,255,100,0.8);
+            animation: successPulse 0.5s ease-out;
+        }
+        
+        @keyframes successPulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        
+        .drop-icon {
+            font-size: 48px;
+            margin-bottom: 10px;
+            opacity: 0.8;
+            transition: transform 0.3s ease;
+        }
+        
+        #dropZone:hover .drop-icon {
+            transform: translateY(-5px);
+        }
+        
+        .drop-text {
+            font-size: 16px;
+            opacity: 0.8;
+            text-align: center;
+        }
+        
+        .drop-subtext {
+            font-size: 12px;
+            opacity: 0.6;
+            margin-top: 5px;
+        }
+        
+        #fileInput {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            cursor: pointer;
+        }
+        
+        #waveformContainer {
+            width: 100%;
+            height: 60px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 10px;
+            margin-bottom: 15px;
+            display: none;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        #waveform {
+            width: 100%;
+            height: 100%;
+        }
+        
+        #progressBar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            height: 100%;
+            background: linear-gradient(90deg, rgba(255,100,150,0.3), rgba(100,150,255,0.3));
+            width: 0%;
+            transition: width 0.1s linear;
+        }
+        
+        .difficulty-selector {
+            margin-bottom: 15px;
+            text-align: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        
+        .difficulty-selector label {
+            font-size: 14px;
+            opacity: 0.8;
+        }
+        
+        .difficulty-selector select {
+            padding: 8px 15px;
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 20px;
+            color: white;
+            font-size: 14px;
+            cursor: pointer;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+        
+        .difficulty-selector select:hover {
+            background: rgba(255,255,255,0.15);
+            border-color: rgba(255,255,255,0.3);
+        }
+        
+        .difficulty-selector select option {
+            background: #2a2a3a;
+            color: white;
+        }
+        
+        .control-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+        
+        button {
+            padding: 12px 24px;
+            background: linear-gradient(135deg, #ff6496, #6496ff);
+            color: white;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(100,100,255,0.3);
+        }
+        
+        button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(100,100,255,0.4);
+        }
+        
+        button:active:not(:disabled) {
+            transform: translateY(0);
+        }
+        
+        button:disabled {
+            background: linear-gradient(135deg, #666, #555);
+            cursor: not-allowed;
+            opacity: 0.5;
+            box-shadow: none;
+        }
+        
+        #nowPlaying {
+            margin-top: 15px;
+            padding: 10px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 8px;
+            font-size: 14px;
+            text-align: center;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        
+        #nowPlaying.active {
+            opacity: 1;
+        }
+        
+        #score {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            color: white;
+            font-size: 28px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            background: rgba(0,0,0,0.3);
+            padding: 10px 20px;
+            border-radius: 10px;
+            backdrop-filter: blur(5px);
+        }
+        
+        #combo {
+            position: absolute;
+            top: 75px;
+            right: 20px;
+            color: white;
+            font-size: 22px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            background: rgba(0,0,0,0.3);
+            padding: 8px 20px;
+            border-radius: 10px;
+            backdrop-filter: blur(5px);
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+        
+        #miniControls {
+            display: none;
+            flex-direction: row;
+            gap: 10px;
+            align-items: center;
+            cursor: pointer;
+            padding: 5px;
+            border-radius: 5px;
+            transition: background 0.3s ease;
+        }
+        
+        #miniControls:hover {
+            background: rgba(255,255,255,0.1);
+        }
+        
+        #controls.minimized #miniControls {
+            display: flex;
+        }
+        
+        #controls.minimized .control-buttons {
+            margin-bottom: 0;
+        }
+        
+        .mini-info {
+            font-size: 12px;
+            opacity: 0.8;
+            margin-right: 10px;
+            max-width: 150px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        
+        .mini-info::before {
+            content: "🎵 ";
+            margin-right: 5px;
+        }
+        
+        #controls.minimized .control-buttons button {
+            padding: 6px 12px;
+            font-size: 13px;
+            border-radius: 20px;
+        }
+        
+        #controls.minimized .control-buttons {
+            gap: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div id="controls">
+        <div id="dropZone">
+            <div class="drop-icon">🎵</div>
+            <div class="drop-text">Drop your music file here</div>
+            <div class="drop-subtext">or click to browse</div>
+            <input type="file" id="fileInput" accept="audio/mp3,audio/wav,audio/ogg,audio/m4a">
+        </div>
+        
+        <div id="waveformContainer">
+            <canvas id="waveform"></canvas>
+            <div id="progressBar"></div>
+        </div>
+        
+        <div class="difficulty-selector">
+            <label>Difficulty:</label>
+            <select id="difficulty">
+                <option value="easy">Easy</option>
+                <option value="normal" selected>Normal</option>
+                <option value="hard">Hard</option>
+                <option value="expert">Expert</option>
+            </select>
+        </div>
+        
+        <div id="miniControls" title="Click to expand">
+            <span class="mini-info" id="miniNowPlaying">Click here or press M to load a new song</span>
+        </div>
+        
+        <div class="control-buttons">
+            <button id="playBtn" disabled>▶ Play</button>
+            <button id="pauseBtn" disabled>⏸ Pause</button>
+            <button id="stopBtn" disabled>⏹ Stop</button>
+        </div>
+        
+        <div id="nowPlaying"></div>
+    </div>
+    
+    <div id="score">Score: 0</div>
+    <div id="combo">Combo: 0</div>
+    
+    <script src="game.js"></script>
+</body>
+</html>
